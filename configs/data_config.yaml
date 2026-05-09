@@ -1,0 +1,29 @@
+
+
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  embeddings_dir: "data/embeddings"
+
+  features_file: "elliptic_txs_features.csv"
+  classes_file: "elliptic_txs_classes.csv"
+  edges_file: "elliptic_txs_edgelist.csv"
+
+paths:
+  checkpoints_dir: "checkpoints"
+  reports_dir: "reports"
+  logs_dir: "logs"
+
+reprocessing:
+  label_mapping:
+    "1": 1      # illicit -> 洗钱
+    "2": 0      # licit   -> 正常
+  filter_unknown: true
+  scaler: "standard"        # standard | minmax | robust
+  missing_value_strategy: "median"
+  split:
+    train_ratio: 0.6
+    val_ratio:   0.2
+    test_ratio:  0.2
+    random_seed: 42
+    stratified_split: true

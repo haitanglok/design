@@ -1,0 +1,78 @@
+# ============================================================
+# 第三轮深度调优：
+#   - 启用邻居标签特征（关键！）
+#   - 启用 train+val 联合训练（缓解时序漂移）
+#   - 集成 GCN + GAT
+# ============================================================
+
+model:
+  name: "gcn"            # ensemble 阶段会同时训练 GAT
+  in_dim: 221            # 166 base + 2 deg + 3 neigh + 50 time
+  hidden_dim: 128
+  out_dim: 2
+  num_layers: 2
+  dropout: 0.3
+  use_residual: true
+  use_layernorm: true
+  heads: 4
+  heads_out: 1
+
+train:
+  epochs: 150
+  lr: 0.005
+  weight_decay: 5.0e-4
+  optimizer: "adamw"
+  scheduler: "cosine"
+  T_0: 50
+  T_mult: 2
+  min_lr: 1.0e-5
+
+  # ---- 关键：把验证集也纳入训练，但仍用 val 选阈值 ----
+  train_on_val: true           # 第一阶段先 false 看基准
+  val_time_steps_for_train: [35, 36, 37, 38, 39]  # 留空表示不混入
+
+  # ---- 损失 ----
+  loss: "focal"
+  focal_gamma: 3.0
+  focal_alpha: 0.85
+  class_weight_mode: "manual"
+  manual_class_weight: [1.0, 15.0]
+
+  # ---- 早停 ----
+  early_stop_patience: 40
+  save_best_by: "fbeta"
+  fbeta: 2.0
+
+  # ---- 阈值 ----
+  threshold_search: true
+  threshold_metric: "f1"
+  fbeta_search: 1.0
+  threshold_min: 0.05
+  threshold_max: 0.95
+  threshold_step: 0.01
+
+  # ---- 负采样（关闭，让邻居特征发挥作用）----
+  use_neg_sampling: true
+  neg_pos_ratio: 2.0
+
+# ---- 集成配置 ----
+ensemble:
+  enable: true
+  models:
+    - {name: "gcn", num_layers: 2, hidden_dim: 128, dropout: 0.3, seed_offset: 0}
+    - {name: "gat", num_layers: 2, hidden_dim: 64,  dropout: 0.3, seed_offset: 13, heads: 4}
+    - { name: "sage", num_layers: 2, hidden_dim: 128, dropout: 0.3, use_dropedge: true, seed_offset: 42 }
+  voting: "max"   # mean / max
+
+preprocess:
+  use_neighbor_label_feat: false
+  use_time_onehot: true
+
+split:
+  mode: "random"
+  train_time_steps: [1, 34]
+  val_time_steps:   [35, 39]
+  test_time_steps:  [40, 49]
+
+seed: 42
+device: "cuda"
